@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@tau/plugins':
-        specifier: npm:@xiongtao.xt/tau-plugins@0.77.0
-        version: '@xiongtao.xt/tau-plugins@0.77.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(ws@8.22.0)'
+        specifier: npm:@xiongtao.xt/tau-plugins@0.78.0
+        version: '@xiongtao.xt/tau-plugins@0.78.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(ws@8.22.0)'
       '@tau/ui':
-        specifier: npm:@xiongtao.xt/tau-ui@0.7.1
-        version: '@xiongtao.xt/tau-ui@0.7.1(react-dom@19.2.0(react@19.2.0))(react@19.2.0)'
+        specifier: npm:@xiongtao.xt/tau-ui@0.10.0
+        version: '@xiongtao.xt/tau-ui@0.10.0(react-dom@19.2.0(react@19.2.0))(react@19.2.0)'
       ali-oss:
         specifier: 6.23.0
         version: 6.23.0(proxy-agent@5.0.0)
@@ -810,14 +810,14 @@ packages:
   '@vitest/utils@3.2.7':
     resolution: {integrity: sha512-x6BDOd7dyo3PFLY3I9/HJ25X/6OurhGXk2/B9gOZNPF7XDVjeBK4k01lQE5uvDpbuheErh91qYuE1E2OEjK3Rw==}
 
-  '@xiongtao.xt/tau-plugins@0.77.0':
-    resolution: {integrity: sha512-pcNwwPav4h1pfSOgmp2cg5mGqtytQ4SArcCRyQyJ5vRWx3Zv14ZkJFSCmf7hEhI4P27RvgBlcqnr/zBTMusE2Q==}
+  '@xiongtao.xt/tau-plugins@0.78.0':
+    resolution: {integrity: sha512-bjY6tHQqEFfm8LaunxXKvPMPoxp2EKgUkHvk106ISlSsFBJQHymWsn7igUYzhIbD0Sk/S5/U0qzQd7ne6eMGRg==}
     peerDependencies:
       react: 19.2.0
       react-dom: 19.2.0
 
-  '@xiongtao.xt/tau-ui@0.7.1':
-    resolution: {integrity: sha512-FGiXcQk719Y5THenb05ZfgUjCcDjP2QF8psmFOwPno9jFMiDepv/2h+knPb7KigL6uSCEBb7Vye73umV4XZYsg==}
+  '@xiongtao.xt/tau-ui@0.10.0':
+    resolution: {integrity: sha512-S0HSSc5iBw2ihqRuZVNCXPuh2/P+FuKd+QDleoWE0UXrCu641C9YzDp7jvu+1gfJLBVq6Xa+qzpxjpxcC9mFqw==}
     peerDependencies:
       react: 19.2.0
       react-dom: 19.2.0
@@ -1041,6 +1041,9 @@ packages:
 
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
+
+  echarts@6.1.0:
+    resolution: {integrity: sha512-q0yaFPggC9FUdsWH4blavRWFmxdrIodbkoKNAjJudAI6CA9gNPxHtV2RcZNEepZVlk4yvBYkOkbk6HIVpIyHZA==}
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
@@ -1859,6 +1862,9 @@ packages:
   ts-algebra@2.0.0:
     resolution: {integrity: sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw==}
 
+  tslib@2.3.0:
+    resolution: {integrity: sha512-N82ooyxVNm6h1riLCoyS9e3fuJ3AMG2zIZs2Gd1ATcSFjSA23Q0fzjjZeh0jbJvWVDZ0cJT8yaNNaaXHzueNjg==}
+
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
@@ -2103,6 +2109,9 @@ packages:
     resolution: {integrity: sha512-lfiJIIC4Xayt5ItynE407ehlE03pCjeOc4hkR4yxxvvNJ4kuiN25B0g+Qp8XagYz361LLL7DCzR5bvFJ81QKtQ==}
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
 
+  zrender@6.1.0:
+    resolution: {integrity: sha512-oEGMDB6pOP2S6OwRR4PdVv610zrjnA3Bh+JnSG12fYJlBKjtNAoEb5fSUoCOOINlH96I2fU38/A2UpRKs67xYQ==}
+
   zustand@4.5.7:
     resolution: {integrity: sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw==}
     engines: {node: '>=12.7.0'}
@@ -2144,7 +2153,7 @@ snapshots:
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
-      '@smithy/node-http-handler': 4.12.1
+      '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
 
@@ -2821,7 +2830,7 @@ snapshots:
       loupe: 3.2.1
       tinyrainbow: 2.0.0
 
-  '@xiongtao.xt/tau-plugins@0.77.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(ws@8.22.0)':
+  '@xiongtao.xt/tau-plugins@0.78.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(ws@8.22.0)':
     dependencies:
       '@earendil-works/pi-coding-agent': 1.5.2(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.22.0)
       '@types/mdast': 4.0.4
@@ -2851,11 +2860,12 @@ snapshots:
       - ws
       - zod
 
-  '@xiongtao.xt/tau-ui@0.7.1(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
+  '@xiongtao.xt/tau-ui@0.10.0(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
     dependencies:
       '@types/react': 19.2.0
       '@types/react-dom': 19.2.0(@types/react@19.2.0)
       clsx: 2.1.1
+      echarts: 6.1.0
       lucide-react: 0.399.0(react@19.2.0)
       react: 19.2.0
       react-dom: 19.2.0(react@19.2.0)
@@ -3066,6 +3076,11 @@ snapshots:
   ecdsa-sig-formatter@1.0.11:
     dependencies:
       safe-buffer: 5.1.2
+
+  echarts@6.1.0:
+    dependencies:
+      tslib: 2.3.0
+      zrender: 6.1.0
 
   ee-first@1.1.1: {}
 
@@ -4012,6 +4027,8 @@ snapshots:
 
   ts-algebra@2.0.0: {}
 
+  tslib@2.3.0: {}
+
   tslib@2.8.1: {}
 
   type-check@0.3.2:
@@ -4245,6 +4262,10 @@ snapshots:
   yjs@13.6.32:
     dependencies:
       lib0: 0.2.120
+
+  zrender@6.1.0:
+    dependencies:
+      tslib: 2.3.0
 
   zustand@4.5.7(@types/react@19.2.0)(react@19.2.0):
     dependencies:
