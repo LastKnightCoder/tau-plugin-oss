@@ -1,7 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { SyncProvider } from "@tau/plugins/sync";
 import { verifyOssV4 } from "../tests/verify-oss-v4";
 
 const target = vi.hoisted(() => ({ endpoint: "" }));
@@ -24,7 +23,7 @@ vi.mock("ali-oss", async importOriginal => {
 });
 import { createOssSyncProvider } from "./sync";
 
-let server: Server, provider: SyncProvider;
+let server: Server, provider: ReturnType<typeof createOssSyncProvider>;
 let versioning = "",
   versionDenied = false;
 let region = "cn-chengdu";
@@ -79,6 +78,11 @@ beforeEach(async () => {
       return res.end(
         `<VersioningConfiguration><Status>${versioning}</Status></VersioningConfiguration>`
       );
+    }
+    if (req.method === "DELETE") {
+      if (!objects.delete(key)) return fail(404, "NoSuchKey");
+      res.writeHead(204);
+      return res.end();
     }
     if (req.method === "PUT") {
       const chunks: Buffer[] = [];
@@ -143,8 +147,11 @@ it("普通上传直接PUT且允许覆盖，不额外HEAD；签名读取保留字
   expect(await provider.downloadFile("data")).toEqual(new Uint8Array([3]));
   expect(await provider.fileExists("data")).toBe(true);
   expect(requests.every(item => item.signed)).toBe(true);
-  expect(requests.filter(item => item.method === "GET" || item.method === "HEAD")
-    .every(item => item.expires === "300")).toBe(true);
+  expect(
+    requests
+      .filter(item => item.method === "GET" || item.method === "HEAD")
+      .every(item => item.expires === "300")
+  ).toBe(true);
 });
 it("条件创建保留版本控制检查与原子防覆盖，竞争不会覆盖先提交的对象", async () => {
   const results = await Promise.allSettled(
@@ -201,35 +208,43 @@ it.each([
   ["oss-cn-hangzhou", "cn-hangzhou", "/"],
 ])("%s 在%s作用域完成V4同步读写、条件创建和分页", async (sdkRegion, signRegion, path) => {
   region = signRegion;
-  const service = createOssSyncProvider({
-    bucket: "bucket",
-    region: sdkRegion,
-    accessKeyId: "test-key",
-    accessKeySecret: "test-secret",
-    path,
-  }, globalThis.fetch);
+  const service = createOssSyncProvider(
+    {
+      bucket: "bucket",
+      region: sdkRegion,
+      accessKeyId: "test-key",
+      accessKeySecret: "test-secret",
+      path,
+    },
+    globalThis.fetch
+  );
   const name = "子目录/截图 中文 #+%!'().db";
   const bytes = new Uint8Array([0, 255, 1, 128]);
   expect(await service.uploadFile(name, bytes)).toBe(true);
   expect(await service.downloadFile(name)).toEqual(bytes);
   expect(await service.fileExists(name)).toBe(true);
   expect(await service.createFileIfAbsent("versions/提交-1", bytes)).toBe(true);
-  await expect(service.createFileIfAbsent("versions/提交-1", new Uint8Array([9])))
-    .rejects.toThrow();
+  await expect(
+    service.createFileIfAbsent("versions/提交-1", new Uint8Array([9]))
+  ).rejects.toThrow();
   expect(await service.downloadFile("versions/提交-1")).toEqual(bytes);
-  expect((await service.listFiles()).map(file => file.path).sort())
-    .toEqual([name, "versions/提交-1"].sort());
+  expect((await service.listFiles()).map(file => file.path).sort()).toEqual(
+    [name, "versions/提交-1"].sort()
+  );
   expect(requests.every(request => request.signed)).toBe(true);
 });
 
 it("错误密钥在V4请求头和预签名URL中均被拒绝，不降级为V1", async () => {
-  const service = createOssSyncProvider({
-    bucket: "bucket",
-    region: "oss-cn-chengdu",
-    accessKeyId: "test-key",
-    accessKeySecret: "wrong-secret",
-    path: "/note",
-  }, globalThis.fetch);
+  const service = createOssSyncProvider(
+    {
+      bucket: "bucket",
+      region: "oss-cn-chengdu",
+      accessKeyId: "test-key",
+      accessKeySecret: "wrong-secret",
+      path: "/note",
+    },
+    globalThis.fetch
+  );
   expect(await service.uploadFile("data", new Uint8Array([1]))).toBe(false);
   await expect(service.downloadFile("data")).rejects.toMatchObject({ status: 403 });
   await expect(service.fileExists("data")).rejects.toMatchObject({ status: 403 });
@@ -246,14 +261,39 @@ it("预签名URL的有效期被修改后验签失败", async () => {
     if (url.searchParams.has("x-oss-expires")) url.searchParams.set("x-oss-expires", "301");
     return globalThis.fetch(url, init);
   };
-  const service = createOssSyncProvider({
-    bucket: "bucket",
-    region: "oss-cn-chengdu",
-    accessKeyId: "test-key",
-    accessKeySecret: "test-secret",
-    path: "/note",
-  }, tamperedFetch);
+  const service = createOssSyncProvider(
+    {
+      bucket: "bucket",
+      region: "oss-cn-chengdu",
+      accessKeyId: "test-key",
+      accessKeySecret: "test-secret",
+      path: "/note",
+    },
+    tamperedFetch
+  );
   await expect(service.downloadFile("data")).rejects.toMatchObject({ status: 403 });
   await expect(service.fileExists("data")).rejects.toMatchObject({ status: 403 });
   expect(requests.slice(1).every(request => !request.signed)).toBe(true);
+});
+
+it("整批路径验证在首个删除前完成，不能越界或超过 256 项", async () => {
+  for (const name of ["../x", "a/./b", "/x", "x/", "a//b", "a\\b", "%2e%2e/x", "x\0"]) {
+    await expect(provider.deleteObjects(["safe", name])).rejects.toThrow("REPLICA_DELETE_INVALID");
+  }
+  await expect(
+    provider.deleteObjects(Array.from({ length: 257 }, (_, i) => String(i)))
+  ).rejects.toThrow("REPLICA_DELETE_INVALID");
+  expect(requests).toEqual([]);
+});
+
+it("删除指定文件和缺失文件，保留同目录其他文件，权限不足时拒绝回执", async () => {
+  await provider.uploadFile("folder/a", new Uint8Array([1]));
+  await provider.uploadFile("folder/b", new Uint8Array([2]));
+  expect(await provider.deleteObjects(["folder/a", "missing"])).toEqual({
+    deleted: ["folder/a", "missing"],
+  });
+  expect(await provider.fileExists("folder/a")).toBe(false);
+  expect(await provider.downloadFile("folder/b")).toEqual(new Uint8Array([2]));
+  await expect(provider.deleteObjects(["denied"])).rejects.toThrow("REPLICA_DELETE_FORBIDDEN");
+  expect(requests.filter(item => item.method === "DELETE").every(item => item.signed)).toBe(true);
 });

@@ -23,9 +23,9 @@ pnpm test
 pnpm build
 ```
 
-输出dist/tau.sync-oss-<版本>.zip。src/index.tsx注册配置表单和五方法提供方；src/sync.ts是普通渲染模块，由main.js导入。没有Node后台入口。
+输出dist/tau.sync-oss-<版本>.zip。src/index.tsx注册配置表单和同步提供方；src/sync.ts是普通渲染模块，由main.js导入。没有Node后台入口。
 
-使用ali-oss6.23.0的官方浏览器构建，初始化时显式启用authorizationV4。上传、列举、桶版本检查由SDK处理；浏览器版没有Node的get/head，因此GET/HEAD使用异步signatureUrlV4 API生成有效期300秒的签名URL。SDK支持HEAD签名，但当前类型声明遗漏HEAD，signedUrl中仅补齐这项类型范围。所有传输通过context.fetch，transport.ts只适配SDK的HTTP请求/响应形状，不实现OSS签名或同步引擎。
+使用ali-oss6.23.0的官方浏览器构建，初始化时显式启用authorizationV4。上传、列举、桶版本检查由SDK处理；浏览器版没有Node的get/head，因此GET/HEAD/DELETE使用异步signatureUrlV4 API生成有效期300秒的签名URL。SDK支持HEAD签名，但当前类型声明遗漏HEAD，signedUrl中仅补齐这项类型范围。所有传输通过context.fetch，transport.ts只适配SDK的HTTP请求/响应形状，不实现OSS签名或同步引擎。
 
 测试使用官方浏览器SDK和只接受V4签名的本机HTTP服务，通过Node加密库独立校验请求头和URL签名。测试中的Endpoint替换仅用于隔离测试，不是生产配置字段。宿主项目的sync-storage脚本目前核验OSS V1签名，不能作为本版V4验收依据。真实凭据不得写入源码、日志或测试。
 

@@ -7,6 +7,22 @@ const checksumOptions: OSS.PutObjectOptions & { disabledMD5: boolean } = {
   disabledMD5: false,
 };
 
+function deletionNames(names: readonly string[], prefix: string) {
+  if (!Array.isArray(names) || names.length > 256 || new Set(names).size !== names.length)
+    throw new Error("REPLICA_DELETE_INVALID");
+  for (const name of prefix ? [prefix, ...names] : names) {
+    if (
+      typeof name !== "string" ||
+      !name ||
+      name.length > 4096 ||
+      /[\\:%?#\u0000-\u001f\u007f]/.test(name) ||
+      name.split("/").some(part => !part || part === "." || part === "..")
+    )
+      throw new Error("REPLICA_DELETE_INVALID");
+  }
+  return [...names];
+}
+
 interface Config {
   accessKeyId: string;
   accessKeySecret: string;
@@ -52,10 +68,10 @@ export class OssSyncProvider implements SyncProvider {
   private key(name: string) {
     return [this.prefix, name.replace(/^\/+/, "")].filter(Boolean).join("/");
   }
-  private signedUrl(name: string, method: "GET" | "HEAD") {
+  private signedUrl(name: string, method: "GET" | "HEAD" | "DELETE") {
     // SDK支持HEAD签名，但当前类型声明的HTTPMethods漏掉了HEAD。
     const sign = this.client.signatureUrlV4 as (
-      method: "GET" | "HEAD",
+      method: "GET" | "HEAD" | "DELETE",
       expires: number,
       request: undefined,
       name: string
@@ -91,6 +107,29 @@ export class OssSyncProvider implements SyncProvider {
     });
     return true;
   }
+  private async remove(name: string) {
+    const response = await this.fetch(await this.signedUrl(name, "DELETE"), {
+      method: "DELETE",
+      signal: AbortSignal.timeout(60000),
+    });
+    await response.body?.cancel().catch(() => undefined);
+    if (response.status === 403) throw new Error("REPLICA_DELETE_FORBIDDEN");
+    if (!response.ok && response.status !== 404) throw new Error("OSS删除失败：" + response.status);
+  }
+  async deleteObjects(names: readonly string[]) {
+    const deleted = deletionNames(names, this.prefix);
+    for (let offset = 0; offset < deleted.length; offset += 4) {
+      const batch = await Promise.allSettled(
+        deleted.slice(offset, offset + 4).map(name => this.remove(name))
+      );
+      const errors = batch.filter(result => result.status === "rejected");
+      if (errors.length)
+        throw (
+          errors.find(item => item.reason?.message === "REPLICA_DELETE_FORBIDDEN") ?? errors[0]
+        ).reason;
+    }
+    return { deleted };
+  }
   async downloadFile(name: string): Promise<Uint8Array> {
     const response = await this.fetch(await this.signedUrl(name, "GET"), {
       signal: AbortSignal.timeout(5 * 60 * 1000),
@@ -116,7 +155,9 @@ export class OssSyncProvider implements SyncProvider {
     return true;
   }
   async listFiles(prefix?: string): Promise<RemoteFileInfo[]> {
-    const fullPrefix = this.key(prefix ?? "");
+    const root = this.prefix ? this.prefix + "/" : "";
+    const fullPrefix = root + (prefix ?? "").replace(/^\/+/, "");
+    const seen = new Set<string>();
     const files: RemoteFileInfo[] = [];
     let marker: string | undefined;
     do {
@@ -130,13 +171,8 @@ export class OssSyncProvider implements SyncProvider {
       );
       for (const object of page.objects ?? []) {
         if (!object.name || object.name.endsWith("/")) continue;
-        const key = object.name.replace(/^\/+/, "");
-        const relative =
-          this.prefix && key.startsWith(this.prefix + "/")
-            ? key.slice(this.prefix.length + 1)
-            : key === this.prefix
-              ? ""
-              : key;
+        if (!object.name.startsWith(fullPrefix) || object.name === root) continue;
+        const relative = object.name.slice(root.length);
         files.push({
           name: relative.split("/").pop() || relative,
           path: relative,
@@ -145,6 +181,8 @@ export class OssSyncProvider implements SyncProvider {
         });
       }
       marker = page.isTruncated ? page.nextMarker : undefined;
+      if (page.isTruncated && (!marker || seen.has(marker))) throw new Error("SYNC_LIST_INVALID");
+      if (marker) seen.add(marker);
     } while (marker);
     return files;
   }
