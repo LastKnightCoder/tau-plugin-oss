@@ -11,9 +11,10 @@ export default definePlugin({
   create: () => ({
     activate(context) {
       context.sync.register({
+        ...{ background: "scoped-fetch-v1" as const },
         id: context.pluginId,
         name: "阿里云 OSS",
-        create: config => createOssSyncProvider(config, context.fetch),
+        create: (config, sessionFetch = context.fetch) => createOssSyncProvider(config, sessionFetch),
       });
       context.settings.register({ id: "sync", title: "阿里云 OSS", target: "sync", form });
     },
