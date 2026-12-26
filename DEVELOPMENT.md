@@ -29,4 +29,4 @@ pnpm build
 
 测试使用官方浏览器SDK和只接受V4签名的本机HTTP服务，通过Node加密库独立校验请求头和URL签名。测试中的Endpoint替换仅用于隔离测试，不是生产配置字段。宿主项目的sync-storage脚本目前核验OSS V1签名，不能作为本版V4验收依据。真实凭据不得写入源码、日志或测试。
 
-普通上传为直接PUT，保留private ACL、Standard存储类型和MD5校验；createFileIfAbsent保留桶版本控制检查与x-oss-forbid-overwrite:true及MD5校验。修改存储行为时必须覆盖签名读取、权限失败、并发条件创建、分页及恢复，不修改客户端冲突协议。
+普通上传为直接PUT，保留private ACL、Standard存储类型和MD5校验；`createFileIfAbsent` 在同一连接内合并并发的桶版本查询，成功结果最多复用 60 秒。查询需要桶级 `oss:GetBucketVersioning` 权限。只有确认从未启用版本控制才可写入，每次 PUT 均保留 `x-oss-forbid-overwrite: true` 及 MD5 校验。修改存储行为时必须覆盖签名读取、权限失败、并发条件创建、分页及恢复，不修改客户端冲突协议。

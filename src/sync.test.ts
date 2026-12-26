@@ -25,7 +25,9 @@ import { createOssSyncProvider } from "./sync";
 
 let server: Server, provider: ReturnType<typeof createOssSyncProvider>;
 let versioning = "",
-  versionDenied = false;
+  versionDenied = false,
+  versionChecks = 0;
+let versionXml: string | undefined;
 let region = "cn-chengdu";
 const objects = new Map<string, Buffer>();
 const requests: {
@@ -44,6 +46,8 @@ beforeEach(async () => {
   requests.length = 0;
   versioning = "";
   versionDenied = false;
+  versionChecks = 0;
+  versionXml = undefined;
   region = "cn-chengdu";
   server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost"),
@@ -73,10 +77,12 @@ beforeEach(async () => {
     )
       return fail(403, "AccessDenied");
     if (url.searchParams.has("versioning")) {
+      versionChecks++;
       if (versionDenied) return fail(403, "AccessDenied");
       res.setHeader("content-type", "application/xml");
       return res.end(
-        `<VersioningConfiguration><Status>${versioning}</Status></VersioningConfiguration>`
+        versionXml ??
+          `<VersioningConfiguration><Status>${versioning}</Status></VersioningConfiguration>`
       );
     }
     if (req.method === "DELETE") {
@@ -121,7 +127,10 @@ beforeEach(async () => {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("测试服务器未启动");
   target.endpoint = "http://localhost:" + address.port;
-  provider = createOssSyncProvider(
+  provider = openProvider();
+});
+function openProvider() {
+  return createOssSyncProvider(
     {
       bucket: "bucket",
       region: "oss-cn-chengdu",
@@ -131,8 +140,9 @@ beforeEach(async () => {
     },
     globalThis.fetch
   );
-});
+}
 afterEach(async () => {
+  vi.useRealTimers();
   server.closeAllConnections();
   await new Promise<void>(resolve => server.close(() => resolve()));
 });
@@ -158,19 +168,55 @@ it("条件创建保留版本控制检查与原子防覆盖，竞争不会覆盖�
     [1, 2].map(n => provider.createFileIfAbsent("commit", new Uint8Array([n])))
   );
   expect(results.filter(item => item.status === "fulfilled" && item.value)).toHaveLength(1);
+  expect(versionChecks).toBe(1);
   expect(requests.filter(item => item.method === "PUT").every(item => item.conditional)).toBe(true);
   const before = objects.get("note/commit");
   await expect(provider.createFileIfAbsent("commit", new Uint8Array([9]))).rejects.toThrow();
   expect(objects.get("note/commit")).toEqual(before);
 });
-it.each(["Enabled", "Suspended"])("桶版本控制为%s时条件创建拒绝，不影响普通上传", async mode => {
-  versioning = mode;
-  await expect(provider.createFileIfAbsent("commit", new Uint8Array([1]))).rejects.toThrow(
-    "版本控制"
-  );
-  expect(requests.filter(item => item.method === "PUT")).toHaveLength(0);
-  expect(await provider.uploadFile("data", new Uint8Array([1]))).toBe(true);
+it("版本检查只在会话内有效，满一分钟并发创建重新核验，拒绝后可立即重试", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "performance"] });
+  const create = (name: string) => provider.createFileIfAbsent(name, new Uint8Array([1]));
+  expect(await create("initial")).toBe(true);
+  versioning = "Enabled";
+  vi.advanceTimersByTime(59_999);
+  expect(await create("cached")).toBe(true);
+  expect(versionChecks).toBe(1);
+  await expect(openProvider().createFileIfAbsent("other", new Uint8Array([2]))).rejects.toThrow();
+  expect(versionChecks).toBe(2);
+  vi.advanceTimersByTime(1);
+  const results = await Promise.allSettled([create("expired"), create("parallel")]);
+  expect(results.map(result => result.status)).toEqual(["rejected", "rejected"]);
+  expect(versionChecks).toBe(3);
+  expect([...objects.keys()]).toEqual(["note/initial", "note/cached"]);
+  versioning = "";
+  expect(await create("retry")).toBe(true);
+  expect(versionChecks).toBe(4);
+  expect(requests.filter(item => item.method === "PUT").every(item => item.conditional)).toBe(true);
 });
+it.each(["<Other/>", "<Error/>"])(
+  "200 返回 %s 时阻断写入，重试读到合法空版本配置后才允许创建",
+  async xml => {
+    versionXml = xml;
+    const create = () => provider.createFileIfAbsent("commit", new Uint8Array([1]));
+    await expect(create()).rejects.toThrow("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE:");
+    expect(requests.some(item => item.method === "PUT")).toBe(false);
+    versionXml = "<VersioningConfiguration/>";
+    expect(await create()).toBe(true);
+    expect(objects.get("note/commit")).toEqual(Buffer.from([1]));
+  }
+);
+it.each(["Enabled", "Suspended", "Unknown"])(
+  "桶版本控制为%s时条件创建拒绝，不影响普通上传",
+  async mode => {
+    versioning = mode;
+    await expect(provider.createFileIfAbsent("commit", new Uint8Array([1]))).rejects.toThrow(
+      "版本控制"
+    );
+    expect(requests.filter(item => item.method === "PUT")).toHaveLength(0);
+    expect(await provider.uploadFile("data", new Uint8Array([1]))).toBe(true);
+  }
+);
 it("分页在插件内部聚合，相对路径与大小正确", async () => {
   await provider.uploadFile("folder/a", new Uint8Array([1]));
   await provider.uploadFile("folder/b", new Uint8Array([1, 2]));
@@ -190,8 +236,12 @@ it("只有404视为不存在，权限失败不伪装成功，版本检查失败�
   expect(await provider.uploadFile("denied", new Uint8Array())).toBe(false);
   versionDenied = true;
   requests.length = 0;
-  await expect(provider.createFileIfAbsent("commit", new Uint8Array())).rejects.toThrow();
+  await expect(provider.createFileIfAbsent("commit", new Uint8Array())).rejects.toThrow(
+    /GetBucketVersioning/
+  );
   expect(requests.some(item => item.method === "PUT")).toBe(false);
+  versionDenied = false;
+  expect(await provider.createFileIfAbsent("commit", new Uint8Array([1]))).toBe(true);
 });
 
 it("带目录分隔符的前缀不扩展到其他目录，列举权限失败抛错", async () => {

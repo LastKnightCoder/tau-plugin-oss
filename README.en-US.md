@@ -11,9 +11,9 @@ Sync your Tau notes, conversations, and attachments to Alibaba Cloud OSS, so you
 
 ## FAQ
 
-**Permission denied or network error?** Check that your AccessKey has read and write permissions for the bucket and that **Region** is entered correctly, then try again.
+**Permission denied or network error?** In addition to read, write and list access to your sync directory, grant your AccessKey `oss:GetBucketVersioning` on the bucket. Check the **Region** setting too.
 
-**Incompatible bucket versioning settings?** Check the bucket's versioning configuration in the Alibaba Cloud console. To protect your data from being overwritten, sync stops automatically instead of forcing a write when a conflict is detected.
+**Incompatible bucket versioning settings?** Use a bucket that has never had versioning enabled and keep versioning off while syncing. A bucket with suspended versioning cannot guarantee overwrite protection.
 
 **Can multiple libraries share the same storage location?** No. Use a separate storage location for each library (you can separate them using **Directory**), otherwise data will overwrite each other.
 

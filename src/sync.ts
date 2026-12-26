@@ -49,6 +49,8 @@ function parse(value: JsonValue): Config {
 export class OssSyncProvider implements SyncProvider {
   private readonly client: OSS;
   private readonly prefix: string;
+  private versionCheck?: Promise<void>;
+  private verifiedAt?: number;
   constructor(
     private readonly config: Config,
     private readonly fetch: typeof globalThis.fetch
@@ -93,14 +95,38 @@ export class OssSyncProvider implements SyncProvider {
       return false;
     }
   }
+  private async checkVersioning() {
+    const client = this.client as OSS & {
+      getBucketVersioning(bucket: string): Promise<{ versionStatus?: string }>;
+    };
+    let versionStatus: string | undefined;
+    try {
+      ({ versionStatus } = await client.getBucketVersioning(this.config.bucket));
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      const status = error && typeof error === "object" ? Reflect.get(error, "status") : undefined;
+      if (status === 403)
+        throw new Error(
+          "REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: REPLICA_HTTP_403: 请为同步桶授予 oss:GetBucketVersioning 权限"
+        );
+      if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status < 600)
+        throw new Error("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: REPLICA_HTTP_" + status);
+      throw new Error("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: 无法核实 OSS 桶版本控制状态");
+    }
+    // 只有从未启用版本控制的桶才会执行防覆盖条件。
+    if (versionStatus !== undefined && versionStatus !== "")
+      throw new Error("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: 请使用从未启用版本控制的 OSS 同步桶");
+    this.verifiedAt = Date.now();
+  }
   async createFileIfAbsent(name: string, content: Uint8Array): Promise<boolean> {
-    const versioning = await (
-      this.client as OSS & {
-        getBucketVersioning(bucket: string): Promise<{ versionStatus?: string }>;
-      }
-    ).getBucketVersioning(this.config.bucket);
-    if (versioning.versionStatus === "Enabled" || versioning.versionStatus === "Suspended")
-      throw new Error("启用版本控制的 OSS 桶无法保证原子防覆盖，请使用未启用版本控制的同步桶");
+    const now = Date.now();
+    if (this.verifiedAt === undefined || now < this.verifiedAt || now - this.verifiedAt >= 60_000) {
+      this.verifiedAt = undefined;
+      this.versionCheck ??= this.checkVersioning().finally(() => {
+        this.versionCheck = undefined;
+      });
+      await this.versionCheck;
+    }
     await this.client.put(this.key(name), new Blob([new Uint8Array(content)]), {
       ...checksumOptions,
       headers: { "x-oss-forbid-overwrite": "true" },
