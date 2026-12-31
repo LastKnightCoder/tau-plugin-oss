@@ -7,5 +7,8 @@
   "location.bucket": "Bucket",
   "location.region": "区域",
   "location.path": "目录",
-  "location.pathHint": "留空表示根目录"
+  "location.pathHint": "留空表示根目录",
+  "versioning.incompatible": "OSS 桶已开启或暂停版本控制，请换用从未开启过的桶",
+  "versioning.permission": "请为同步桶授予 oss:GetBucketVersioning 权限",
+  "versioning.unknown": "无法核实 OSS 桶版本控制状态"
 }

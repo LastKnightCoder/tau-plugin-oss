@@ -206,14 +206,32 @@ it.each(["<Other/>", "<Error/>"])(
     expect(objects.get("note/commit")).toEqual(Buffer.from([1]));
   }
 );
-it.each(["Enabled", "Suspended", "Unknown"])(
-  "桶版本控制为%s时条件创建拒绝，不影响普通上传",
-  async mode => {
+it("启用预检只读桶状态，首次条件创建仍会核实防覆盖能力", async () => {
+  versionXml = '<VersioningConfiguration xmlns="http://doc.oss-cn-hangzhou.aliyuncs.com"/>';
+  await provider.checkVersioning();
+  expect(versionChecks).toBe(1);
+  expect(requests.map(request => request.method)).toEqual(["GET"]);
+  versionXml = undefined;
+  versioning = "Enabled";
+  await expect(provider.createFileIfAbsent("commit", new Uint8Array([1]))).rejects.toThrow(
+    /REPLICA_CONFIGURATION_INCOMPATIBLE:/
+  );
+  expect(objects.size).toBe(0);
+});
+const incompatible = /^REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: REPLICA_CONFIGURATION_INCOMPATIBLE:/;
+it.each([
+  ["Enabled", incompatible],
+  ["Suspended", incompatible],
+  ["Unknown", /^REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: (?!REPLICA_CONFIGURATION_INCOMPATIBLE:)/],
+] as const)(
+  "桶版本控制为%s时拒绝预检和条件创建，仅确认不兼容时停止重试，不影响普通上传",
+  async (mode, reason) => {
     versioning = mode;
+    await expect(provider.checkVersioning()).rejects.toThrow(reason);
     await expect(provider.createFileIfAbsent("commit", new Uint8Array([1]))).rejects.toThrow(
-      "版本控制"
+      reason
     );
-    expect(requests.filter(item => item.method === "PUT")).toHaveLength(0);
+    expect(requests.every(item => item.method === "GET")).toBe(true);
     expect(await provider.uploadFile("data", new Uint8Array([1]))).toBe(true);
   }
 );

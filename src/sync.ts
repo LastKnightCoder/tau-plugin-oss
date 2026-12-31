@@ -1,5 +1,6 @@
 import OSS from "ali-oss";
 import type { JsonValue, SyncProvider, RemoteFileInfo } from "@tau/plugins/sync";
+import zhCN from "./locales/zh-CN.json";
 import { createTransport } from "./transport";
 
 // 官方浏览器SDK支持此选项，类型包尚未声明。
@@ -22,6 +23,8 @@ function deletionNames(names: readonly string[], prefix: string) {
   }
   return [...names];
 }
+
+type Translate = (key: keyof typeof zhCN) => string;
 
 interface Config {
   accessKeyId: string;
@@ -53,7 +56,8 @@ export class OssSyncProvider implements SyncProvider {
   private verifiedAt?: number;
   constructor(
     private readonly config: Config,
-    private readonly fetch: typeof globalThis.fetch
+    private readonly fetch: typeof globalThis.fetch,
+    private readonly t: Translate = key => zhCN[key]
   ) {
     const options = {
       accessKeyId: config.accessKeyId,
@@ -95,7 +99,7 @@ export class OssSyncProvider implements SyncProvider {
       return false;
     }
   }
-  private async checkVersioning() {
+  async checkVersioning() {
     const client = this.client as OSS & {
       getBucketVersioning(bucket: string): Promise<{ versionStatus?: string }>;
     };
@@ -107,24 +111,33 @@ export class OssSyncProvider implements SyncProvider {
       const status = error && typeof error === "object" ? Reflect.get(error, "status") : undefined;
       if (status === 403)
         throw new Error(
-          "REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: REPLICA_HTTP_403: 请为同步桶授予 oss:GetBucketVersioning 权限"
+          "REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: REPLICA_HTTP_403: " +
+            this.t("versioning.permission")
         );
       if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status < 600)
         throw new Error("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: REPLICA_HTTP_" + status);
-      throw new Error("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: 无法核实 OSS 桶版本控制状态");
+      throw new Error("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: " + this.t("versioning.unknown"));
     }
     // 只有从未启用版本控制的桶才会执行防覆盖条件。
+    if (versionStatus === "Enabled" || versionStatus === "Suspended")
+      throw new Error(
+        "REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: REPLICA_CONFIGURATION_INCOMPATIBLE: " +
+          this.t("versioning.incompatible")
+      );
     if (versionStatus !== undefined && versionStatus !== "")
-      throw new Error("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: 请使用从未启用版本控制的 OSS 同步桶");
-    this.verifiedAt = Date.now();
+      throw new Error("REPLICA_CONDITIONAL_WRITE_UNAVAILABLE: " + this.t("versioning.unknown"));
   }
   async createFileIfAbsent(name: string, content: Uint8Array): Promise<boolean> {
     const now = Date.now();
     if (this.verifiedAt === undefined || now < this.verifiedAt || now - this.verifiedAt >= 60_000) {
       this.verifiedAt = undefined;
-      this.versionCheck ??= this.checkVersioning().finally(() => {
-        this.versionCheck = undefined;
-      });
+      this.versionCheck ??= this.checkVersioning()
+        .then(() => {
+          this.verifiedAt = Date.now();
+        })
+        .finally(() => {
+          this.versionCheck = undefined;
+        });
       await this.versionCheck;
     }
     await this.client.put(this.key(name), new Blob([new Uint8Array(content)]), {
@@ -214,6 +227,10 @@ export class OssSyncProvider implements SyncProvider {
   }
 }
 
-export function createOssSyncProvider(config: JsonValue, fetch: typeof globalThis.fetch) {
-  return new OssSyncProvider(parse(config), fetch);
+export function createOssSyncProvider(
+  config: JsonValue,
+  fetch: typeof globalThis.fetch,
+  t?: Translate
+) {
+  return new OssSyncProvider(parse(config), fetch, t);
 }

@@ -7,5 +7,8 @@
   "location.bucket": "Bucket",
   "location.region": "Region",
   "location.path": "Directory",
-  "location.pathHint": "Leave empty to use the root directory"
+  "location.pathHint": "Leave empty to use the root directory",
+  "versioning.incompatible": "OSS versioning is enabled or suspended. Use a bucket that has never had versioning enabled.",
+  "versioning.permission": "Grant oss:GetBucketVersioning on the sync bucket.",
+  "versioning.unknown": "Could not verify OSS bucket versioning."
 }
