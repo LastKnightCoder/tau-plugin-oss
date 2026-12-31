@@ -14,11 +14,8 @@ export default definePlugin({
       const create = (config: JsonValue, sessionFetch = context.fetch) =>
         createOssSyncProvider(config, sessionFetch, context.i18n.t);
       context.sync.register({
-        ...{
-          background: "scoped-fetch-v1" as const,
-          preflightReplica: (config: JsonValue, fetch: typeof globalThis.fetch) =>
-            create(config, fetch).checkVersioning(),
-        },
+        background: "scoped-fetch-v1",
+        preflightReplica: (config, request) => create(config, request).checkVersioning(),
         id: context.pluginId,
         name: "阿里云 OSS",
         create,

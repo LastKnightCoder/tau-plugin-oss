@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@tau/plugins':
-        specifier: npm:@xiongtao.xt/tau-plugins@0.78.0
-        version: '@xiongtao.xt/tau-plugins@0.78.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(ws@8.22.0)'
+        specifier: npm:@xiongtao.xt/tau-plugins@0.83.0
+        version: '@xiongtao.xt/tau-plugins@0.83.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(ws@8.22.0)'
       '@tau/ui':
         specifier: npm:@xiongtao.xt/tau-ui@0.10.0
         version: '@xiongtao.xt/tau-ui@0.10.0(react-dom@19.2.0(react@19.2.0))(react@19.2.0)'
@@ -810,8 +810,8 @@ packages:
   '@vitest/utils@3.2.7':
     resolution: {integrity: sha512-x6BDOd7dyo3PFLY3I9/HJ25X/6OurhGXk2/B9gOZNPF7XDVjeBK4k01lQE5uvDpbuheErh91qYuE1E2OEjK3Rw==}
 
-  '@xiongtao.xt/tau-plugins@0.78.0':
-    resolution: {integrity: sha512-bjY6tHQqEFfm8LaunxXKvPMPoxp2EKgUkHvk106ISlSsFBJQHymWsn7igUYzhIbD0Sk/S5/U0qzQd7ne6eMGRg==}
+  '@xiongtao.xt/tau-plugins@0.83.0':
+    resolution: {integrity: sha512-P8sZWF3gyQKmUAQTAXwxKexsAlB39Ysu78dmP7q7gQQL5I3bybhnbDdJ5ch9fKHQIKo8YKIwJ3zQtFouNwCKnA==}
     peerDependencies:
       react: 19.2.0
       react-dom: 19.2.0
@@ -2097,6 +2097,12 @@ packages:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
     engines: {node: '>=0.4'}
 
+  y-protocols@1.0.7:
+    resolution: {integrity: sha512-YSVsLoXxO67J6eE/nV4AtFtT3QEotZf5sK5BHxFBXso7VDUT3Tx07IfA6hsu5Q5OmBdMkQVmFZ9QOA7fikWvnw==}
+    engines: {node: '>=16.0.0', npm: '>=8.0.0'}
+    peerDependencies:
+      yjs: ^13.0.0
+
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
 
@@ -2830,7 +2836,7 @@ snapshots:
       loupe: 3.2.1
       tinyrainbow: 2.0.0
 
-  '@xiongtao.xt/tau-plugins@0.78.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(ws@8.22.0)':
+  '@xiongtao.xt/tau-plugins@0.83.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(ws@8.22.0)':
     dependencies:
       '@earendil-works/pi-coding-agent': 1.5.2(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.22.0)
       '@types/mdast': 4.0.4
@@ -2844,6 +2850,7 @@ snapshots:
       slate-history: 0.113.1(slate@0.126.2)
       slate-react: 0.126.4(react-dom@19.2.0(react@19.2.0))(react@19.2.0)(slate-dom@0.140.0(slate@0.126.2))(slate@0.126.2)
       unified: 11.0.5
+      y-protocols: 1.0.7(yjs@13.6.32)
       yjs: 13.6.32
       zustand: 4.5.7(@types/react@19.2.0)(react@19.2.0)
     transitivePeerDependencies:
@@ -4253,6 +4260,11 @@ snapshots:
     optional: true
 
   xtend@4.0.2: {}
+
+  y-protocols@1.0.7(yjs@13.6.32):
+    dependencies:
+      lib0: 0.2.120
+      yjs: 13.6.32
 
   yallist@3.1.1:
     optional: true
